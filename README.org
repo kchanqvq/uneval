@@ -1,0 +1,72 @@
+#+TITLE: Uneval: simple, beautiful, and correct #. printers
+It's a popular and convenient pattern to print to =#.= notation. However, this is rarely done beautifully and correctly. As an example, as of 2026, [[https://github.com/stylewarning/cl-algebraic-data-type/commit/3b03d8c9c307749a4873cd2d3b41658d8396e832][cl-algebraic-data-type]] prints =(kons 1 (kons '(2 3) knil))= as =#.(KONS 1 #.(KONS (2 3) #.KNIL))=, which has the following problems:
+1. there are unnecessary nested =#.=
+2. more fatally, the above printed representation *errors* when being read back, because evaluated and unevaluated forms are confused: =(2 3)= is evaluated, which results in an error.
+
+This is not intended as a criticism of =cl-algebraic-data-type= -- it's a well-written library and other code in the wild seldom does better. The point is this is a simple thing that *can* be done right with a *deceptively simple idea*, but *is not* often done right. Thus, here is a simple library that does it right for ya.
+
+An additional benefit is that nested =#.= coalescence works across different libraries if they all use =uneval=. For example, if =foo:f= and =bar:g= provided by two different libraries both have =#.= printers defined with =define-uneval-printer=, a nested tree of =foo:f= and =bar:g= will be printed like =#.(foo:f (bar:g (foo:f ...)) ...)=. Note =#.= only shows up at the top level.
+
+* Example
+As a self-contained example, let's reinvent some algebraic data type with standard CL:
+#+BEGIN_SRC lisp
+  (defstruct (kons (:constructor kons (kar kdr))) kar kdr)
+  (defstruct (knil (:constructor knil ())))
+  (defvar knil (knil))
+#+END_SRC
+
+Then define how to "uneval" them:
+#+BEGIN_SRC lisp
+  (defmethod uneval:uneval-object ((object kons))
+    `(kons ,(uneval:uneval (kons-kar object)) ,(uneval:uneval (kons-kdr object))))
+  (defmethod uneval:uneval-object ((object knil))
+    'knil)
+#+END_SRC
+
+And hook into the CL printer:
+#+BEGIN_SRC lisp
+  (uneval:define-uneval-printer kons)
+  (uneval:define-uneval-printer knil)
+#+END_SRC
+
+Now it should work!
+#+BEGIN_SRC lisp
+CL-USER> (kons 1 (kons '(2 3) knil))
+#.(KONS 1 (KONS '(2 3) KNIL))
+#+END_SRC
+
+* Reference
+The key idea is a function =uneval= that satisfies the invariant =(eval (uneval X)) ~ X= for any object =X=, where =~= stands for [[https://www.lispworks.com/documentation/HyperSpec/Body/03_bdbb.htm][similarity]].
+
+Function =uneval object=
+
+Returns a form that evaluates to an object similar to =object=.
+
+Generic function =uneval-object object=
+
+Does the actual work of =uneval=. Users may specialize this generic function but should not call it directly. To uneval recursively, call =uneval= instead. The default method returns =object= directly if it is a constant, or =(quote object)= otherwise. User-defined methods must take care to maintain the invariant =(uneval (eval X)) ~ X=.
+
+Macro =define-uneval-printer specializer &key prefix=
+
+Defines a =print-object= method for =specializer= that prints the string =prefix= (defaults to ="#."=), followed by the form computed by =uneval= for the object being printed.
+
+* Circularity handling
+What happens if the object being printed forms a graph instead of a tree, i.e. some references are shared or circular? Just unevalling the object recursively would result in an S-expression tree that breaks sharing when evaluated back.
+
+There is yet another deceptively simple idea: for an object /x/ that is referenced multiple times, uneval it to '/x/. Therefore, the CL printer sees the object /x/ itself instead of its unevaled form, and applies its circularity handling to preserve sharing. Only then does it print the /x/ in '/x/ through our uneval printer again.
+
+For example:
+#+BEGIN_SRC
+CL-USER> (let ((*print-circle* t)
+               (x (kons 3 knil)))
+           (print (kons x (kons x knil))))
+#.(KONS #1=#.(KONS 3 #2=#.KNIL) (KONS #1# #2#))
+#+END_SRC
+
+The behavior of printers defined via =define-uneval-printer= is controlled by the special variable =*detect-circle*=, which defaults to =T=.
+
+There is also a lower-level macro if you want to invoke this mechanism yourself:
+
+Macro =with-detect-circle (object) &body body=
+
+Detects shared references in =object=, then evaluates =body=, such that =uneval= calls in =body= return quoted forms for shared references in =object=.
