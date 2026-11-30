@@ -19,7 +19,13 @@ Values are 0 for first-seen objects, and T for multiple-seen objects.")
 (defvar *detect-circle-dry-run* nil)
 
 (defun uneval-quote (object)
-  (if (constantp object) object `',object))
+  (if (or (consp object)
+          (and (symbolp object)
+               (not (eq object t))
+               (not (eq object nil))
+               (not (keywordp object))))
+      `',object
+      object))
 
 (defmethod uneval-object ((object t)) (uneval-quote object))
 

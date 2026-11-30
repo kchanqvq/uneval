@@ -44,7 +44,7 @@ Returns a form that evaluates to an object similar to =object=.
 
 Generic function =uneval-object object=
 
-Does the actual work of =uneval=. Users may specialize this generic function but should not call it directly. To uneval recursively, call =uneval= instead. The default method returns =object= directly if it is a constant, or =(quote object)= otherwise. User-defined methods must take care to maintain the invariant =(uneval (eval X)) ~ X=.
+Does the actual work of =uneval=. Users may specialize this generic function but should not call it directly. To uneval recursively, call =uneval= instead. The default method returns =object= directly if it is self-evaluating, or =(quote object)= otherwise. User-defined methods must take care to maintain the invariant =(uneval (eval X)) ~ X=.
 
 Macro =define-uneval-printer specializer &key prefix=
 
