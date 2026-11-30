@@ -38,17 +38,14 @@ CL-USER> (kons 1 (kons '(2 3) knil))
 * Reference
 The key idea is a function =uneval= that satisfies the invariant =(eval (uneval X)) ~ X= for any object =X=, where =~= stands for [[https://www.lispworks.com/documentation/HyperSpec/Body/03_bdbb.htm][similarity]].
 
-Function =uneval object=
+- Function =uneval object= ::
+  Returns a form that evaluates to an object similar to =object=.
 
-Returns a form that evaluates to an object similar to =object=.
+- Generic function =uneval-object object= ::
+  Does the actual work of =uneval=. Users may specialize this generic function but should not call it directly. To uneval recursively, call =uneval= instead. The default method returns =object= directly if it is self-evaluating, or =(quote object)= otherwise. User-defined methods must take care to maintain the invariant =(uneval (eval X)) ~ X=.
 
-Generic function =uneval-object object=
-
-Does the actual work of =uneval=. Users may specialize this generic function but should not call it directly. To uneval recursively, call =uneval= instead. The default method returns =object= directly if it is self-evaluating, or =(quote object)= otherwise. User-defined methods must take care to maintain the invariant =(uneval (eval X)) ~ X=.
-
-Macro =define-uneval-printer specializer &key prefix=
-
-Defines a =print-object= method for =specializer= that prints the string =prefix= (defaults to ="#."=), followed by the form computed by =uneval= for the object being printed.
+- Macro =define-uneval-printer specializer &key prefix= ::
+  Defines a =print-object= method for =specializer= that prints the string =prefix= (defaults to ="#."=), followed by the form computed by =uneval= for the object being printed.
 
 * Circularity handling
 What happens if the object being printed forms a graph instead of a tree, i.e. some references are shared or circular? Just unevalling the object recursively would result in an S-expression tree that breaks sharing when evaluated back.
@@ -67,6 +64,5 @@ The behavior of printers defined via =define-uneval-printer= is controlled by th
 
 There is also a lower-level macro if you want to invoke this mechanism yourself:
 
-Macro =with-detect-circle (object) &body body=
-
-Detects shared references in =object=, then evaluates =body=, such that =uneval= calls in =body= return quoted forms for shared references in =object=.
+- Macro =with-detect-circle (object) &body body= ::
+  Detects shared references in =object=, then evaluates =body=, such that =uneval= calls in =body= return quoted forms for shared references in =object=.
