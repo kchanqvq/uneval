@@ -8,7 +8,7 @@
 (defgeneric uneval-object (object)
   (:documentation "Does the actual work of `uneval'. Users may specialize this generic function but
 may not call it directly. To uneval recursively, call `uneval' directly. User
-defined methods must take care to maintain the invariant (uneval (eval X)) ~ X."))
+defined methods must take care to maintain the invariant (eval (uneval X)) ~ X."))
 
 (declaim (type hash-table *detect-circle-table*))
 (defvar *detect-circle-table*)
