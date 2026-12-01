@@ -56,9 +56,11 @@ in BODY return quoted forms for shared references in OBJECT."
 use `with-detect-circle' to detect shared references and print them as quoted
 forms, so that CL printer preserve their sharing.")
 
-(defmacro define-uneval-printer (specializer &key (prefix "#."))
+(defmacro define-uneval-printer (specializer)
   `(defmethod print-object ((object ,specializer) stream)
-     (write-string ,prefix stream)
+     (when (and *print-readably* (not *read-eval*))
+       (error 'print-not-readable :object object))
+     (write-string "#." stream)
      (if (boundp '*detect-circle-table*)
          (write (uneval-object object) :stream stream)
          (if (and *detect-circle* *print-circle*)
